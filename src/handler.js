@@ -99,8 +99,18 @@ function cacheControl(freshSeconds, swrSeconds) {
 // Cache key normalization: unknown parameters are ignored so they
 // cannot bust the cache, username and repo names are case folded,
 // exclude_repo is deduplicated, sorted, validated, and capped.
+export const CACHE_SECONDS_DEFAULT = 21600;
+export const CACHE_SECONDS_MIN = 300;
+export const CACHE_SECONDS_MAX = 21600;
+
 export function normalizeParams(params, nowMs) {
   const username = (params.get("username") ?? "").trim();
+  const cacheSecondsRaw = params.get("cache_seconds");
+  const cacheSecondsParsed = cacheSecondsRaw === null ? NaN : Number(cacheSecondsRaw);
+  const hasCacheSeconds = Number.isFinite(cacheSecondsParsed);
+  const cacheSeconds = hasCacheSeconds
+    ? Math.min(CACHE_SECONDS_MAX, Math.max(CACHE_SECONDS_MIN, Math.floor(cacheSecondsParsed)))
+    : CACHE_SECONDS_DEFAULT;
   const includeAllCommits = params.get("include_all_commits") === "true";
   const yearRaw = params.get("commits_year") ?? "";
   const currentYear = new Date(nowMs).getUTCFullYear();
@@ -118,8 +128,11 @@ export function normalizeParams(params, nowMs) {
   ]
     .sort()
     .slice(0, 50);
+  // cache_seconds controls freshness only, never the data key, so a
+  // short cache profile and a default public card share one last
+  // good entry and one coalesced upstream refresh.
   const key = [username.toLowerCase(), includeAllCommits ? "all" : "year", commitsYear ?? "", excludeRepos.join(",")].join("|");
-  return { username, includeAllCommits, commitsYear, excludeRepos, key };
+  return { username, includeAllCommits, commitsYear, excludeRepos, cacheSeconds, hasCacheSeconds, key };
 }
 
 async function respond(body, { method, ifNoneMatch, status = 200, headers = {} }) {
@@ -137,15 +150,15 @@ async function respond(body, { method, ifNoneMatch, status = 200, headers = {} }
   return new Response(body, { status, headers: allHeaders });
 }
 
-function entryHeaders(entry, nowMs, cfg, cacheState, extra = {}) {
+function entryHeaders(entry, nowMs, cfg, cacheState, extra = {}, freshMsOverride) {
   const ageSeconds = Math.max(0, Math.floor((nowMs - entry.at) / 1000));
-  const freshFor = entry.partial ? cfg.partialFreshMs : cfg.freshMs;
+  const freshFor = entry.partial ? cfg.partialFreshMs : (freshMsOverride ?? cfg.freshMs);
   const remainingFresh = Math.max(0, Math.floor((freshFor - (nowMs - entry.at)) / 1000));
   const isStale = cacheState.startsWith("stale");
   return {
     "cache-control": isStale
       ? cacheControl(60, Math.floor(cfg.swrMs / 1000))
-      : cacheControl(Math.max(60, remainingFresh), Math.floor(cfg.swrMs / 1000)),
+      : cacheControl(freshMsOverride ? remainingFresh : Math.max(60, remainingFresh), Math.floor(cfg.swrMs / 1000)),
     age: String(ageSeconds),
     "x-cache": cacheState,
     "x-stats-source": entry.source ?? "unknown",
@@ -195,10 +208,14 @@ export async function handleStats(url, options = {}) {
     });
   }
 
-  const { username, includeAllCommits, commitsYear, excludeRepos, key } = normalizeParams(
+  const { username, includeAllCommits, commitsYear, excludeRepos, cacheSeconds, hasCacheSeconds, key } = normalizeParams(
     new URL(url).searchParams,
     nowMs,
   );
+  // An explicit cache_seconds can only shorten freshness, bounded
+  // 300 to 21600 seconds. No parameter keeps the deployment default,
+  // 21600 seconds here and longer in public scale mode.
+  const requestedFreshMs = hasCacheSeconds ? Math.min(cfg.freshMs, cacheSeconds * 1000) : undefined;
   if (!USERNAME_RE.test(username)) {
     m.inc("invalid");
     return reply(renderDegraded("Add ?username=your-github-name to see stats."), {
@@ -219,10 +236,10 @@ export async function handleStats(url, options = {}) {
   }
   const freshFor = hit?.partial
     ? cfg.partialFreshMs
-    : jitteredFreshMs(key, cfg.freshMs, cfg.freshnessJitter);
+    : (requestedFreshMs ?? jitteredFreshMs(key, cfg.freshMs, cfg.freshnessJitter));
   if (hit && nowMs - hit.at < freshFor) {
     m.inc("fresh");
-    return reply(hit.svg, { headers: entryHeaders(hit, nowMs, cfg, "fresh") });
+    return reply(hit.svg, { headers: entryHeaders(hit, nowMs, cfg, "fresh", {}, requestedFreshMs) });
   }
 
   const negative = negativeCache.get(key);
@@ -365,7 +382,7 @@ export async function handleStats(url, options = {}) {
     const lastAttempt = attemptCache.get(key);
     if (lastAttempt && nowMs - lastAttempt.at < 5 * 60 * 1000) {
       m.inc("stale_revalidate");
-      return reply(hit.svg, { headers: entryHeaders(hit, nowMs, cfg, "stale-revalidate") });
+      return reply(hit.svg, { headers: entryHeaders(hit, nowMs, cfg, "stale-revalidate", {}, requestedFreshMs) });
     }
     attemptCache.set(key, { at: nowMs });
     const task = revalidate().catch(() => {});
@@ -373,7 +390,7 @@ export async function handleStats(url, options = {}) {
     task.finally(() => background.delete(task));
     if (waitUntil) waitUntil(task);
     m.inc("stale_revalidate");
-    return reply(hit.svg, { headers: entryHeaders(hit, nowMs, cfg, "stale-revalidate") });
+    return reply(hit.svg, { headers: entryHeaders(hit, nowMs, cfg, "stale-revalidate", {}, requestedFreshMs) });
   }
 
   try {
@@ -383,11 +400,11 @@ export async function handleStats(url, options = {}) {
       return reply(hit.svg, {
         headers: entryHeaders(hit, nowMs, cfg, "stale", {
           "x-stale-reason": entry.partial ? "partial" : "rest-search",
-        }),
+        }, requestedFreshMs),
       });
     }
     m.inc("miss");
-    return reply(entry.svg, { headers: entryHeaders(entry, nowMs, cfg, "miss") });
+    return reply(entry.svg, { headers: entryHeaders(entry, nowMs, cfg, "miss", {}, requestedFreshMs) });
   } catch (err) {
     const reason = safeReason(err);
     if (hit) {
@@ -396,7 +413,7 @@ export async function handleStats(url, options = {}) {
         headers: entryHeaders(hit, nowMs, cfg, "stale", {
           "x-stale-reason": reason,
           ...(err.retryAfterSeconds ? { "retry-after": String(err.retryAfterSeconds) } : {}),
-        }),
+        }, requestedFreshMs),
       });
     }
     const message =

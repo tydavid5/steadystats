@@ -30,6 +30,65 @@ test("cache key normalization folds case, sorts excludes, ignores junk params", 
   assert.deepEqual(bad.excludeRepos, []);
 });
 
+test("cache_seconds is bounded, defaults to 21600, and does not change the data key", () => {
+  const base = normalizeParams(new URLSearchParams("username=tydavid5"), 0);
+  assert.equal(base.cacheSeconds, 21600);
+  assert.equal(base.hasCacheSeconds, false);
+  assert.equal(normalizeParams(new URLSearchParams("username=tydavid5&cache_seconds=1"), 0).cacheSeconds, 300);
+  assert.equal(normalizeParams(new URLSearchParams("username=tydavid5&cache_seconds=999999"), 0).cacheSeconds, 21600);
+  assert.equal(normalizeParams(new URLSearchParams("username=tydavid5&cache_seconds=900.9"), 0).cacheSeconds, 900);
+  const invalid = normalizeParams(new URLSearchParams("username=tydavid5&cache_seconds=soon"), 0);
+  assert.equal(invalid.cacheSeconds, 21600);
+  assert.equal(invalid.hasCacheSeconds, false);
+  const short = normalizeParams(new URLSearchParams("username=tydavid5&cache_seconds=900"), 0);
+  assert.equal(short.key, base.key);
+});
+
+test("cache_seconds=900 sets a 900 second header and refreshes after expiry with stale fallback", async () => {
+  _resetCacheForTests();
+  const store = new MemoryStore();
+  let calls = 0;
+  const fetchFn = async () => { calls += 1; return okJson({ data: { user: gqlUser() } }); };
+  const first = await handleStats("https://x.test/api?username=tydavid5&cache_seconds=900", {
+    fetchFn, token: "t", policy, store, now: 0,
+  });
+  assert.equal(first.headers.get("x-cache"), "miss");
+  assert.match(first.headers.get("cache-control"), /max-age=900, s-maxage=900/);
+  const fresh = await handleStats("https://x.test/api?username=tydavid5&cache_seconds=900", {
+    fetchFn, token: "t", policy, store, now: 899_000,
+  });
+  assert.equal(fresh.headers.get("x-cache"), "fresh");
+  assert.match(fresh.headers.get("cache-control"), /max-age=1, s-maxage=1/);
+  assert.equal(calls, 1);
+  const stale = await handleStats("https://x.test/api?username=tydavid5&cache_seconds=900", {
+    fetchFn, token: "t", policy, store, now: 901_000,
+  });
+  assert.equal(stale.headers.get("x-cache"), "stale-revalidate");
+  assert.match(await stale.text(), /<svg/);
+  await _drainBackgroundForTests();
+  assert.equal(calls, 2);
+  const refreshed = await handleStats("https://x.test/api?username=tydavid5&cache_seconds=900", {
+    fetchFn, token: "t", policy, store, now: 902_000,
+  });
+  assert.equal(refreshed.headers.get("x-cache"), "fresh");
+  assert.match(refreshed.headers.get("cache-control"), /max-age=899, s-maxage=899/);
+});
+
+test("short cache still serves stale when refresh fails", async () => {
+  _resetCacheForTests();
+  const store = new MemoryStore();
+  await handleStats("https://x.test/api?username=tydavid5&cache_seconds=900", {
+    fetchFn: gqlOk, token: "t", policy, store, now: 0,
+  });
+  const failing = async () => ({ ok: false, status: 502, headers: new Headers(), json: async () => ({}) });
+  const stale = await handleStats("https://x.test/api?username=tydavid5&cache_seconds=900", {
+    fetchFn: failing, token: "t", policy, store, now: 901_000,
+  });
+  assert.equal(stale.headers.get("x-cache"), "stale-revalidate");
+  assert.match(await stale.text(), /<svg/);
+  await _drainBackgroundForTests();
+});
+
 test("concurrent same username requests coalesce to one upstream fetch", async () => {
   _resetCacheForTests();
   let calls = 0;

@@ -1,0 +1,28 @@
+name: SteadyStats
+description: Generate a GitHub profile stats card SVG that never goes blank
+author: Taiwo John
+branding:
+  icon: activity
+  color: green
+inputs:
+  username:
+    description: GitHub username for the card
+    required: true
+  token:
+    description: Token used to read public GitHub stats
+    required: false
+    default: ${{ github.token }}
+  output-path:
+    description: Path to write the SVG card
+    required: false
+    default: steadystats.svg
+  include-all-commits:
+    description: Count all commits instead of last year
+    required: false
+    default: "false"
+outputs:
+  output-path:
+    description: Path of the generated SVG card
+runs:
+  using: node20
+  main: action/index.mjs

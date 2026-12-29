@@ -1,0 +1,30 @@
+<svg width="495" height="220" viewBox="0 0 495 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="5 GitHub stats">
+  <style>
+    .title { font: 600 18px 'Segoe UI', Ubuntu, sans-serif; fill: #2f80ed; }
+    .label { font: 400 14px 'Segoe UI', Ubuntu, sans-serif; fill: #434d58; }
+    .value { font: 700 14px 'Segoe UI', Ubuntu, sans-serif; fill: #434d58; }
+    .rank { font: 800 28px 'Segoe UI', Ubuntu, sans-serif; fill: #2f80ed; }
+    .pct { font: 400 11px 'Segoe UI', Ubuntu, sans-serif; fill: #586069; }
+  </style>
+  <rect x="0.5" y="0.5" width="494" height="219" rx="4.5" fill="#fffefe" stroke="#e4e2e2"/>
+  <text x="25" y="40" class="title">5's GitHub Stats</text>
+  
+    <text x="25" y="82" class="label">Total Stars Earned:</text>
+    <text x="290" y="82" class="value">2</text>
+    <text x="25" y="104" class="label">Total Commits (last year):</text>
+    <text x="290" y="104" class="value">582</text>
+    <text x="25" y="126" class="label">Total PRs:</text>
+    <text x="290" y="126" class="value">75</text>
+    <text x="25" y="148" class="label">Total Issues:</text>
+    <text x="290" y="148" class="value">3</text>
+    <text x="25" y="170" class="label">Total Reviews:</text>
+    <text x="290" y="170" class="value">10</text>
+    <text x="25" y="192" class="label">Followers:</text>
+    <text x="290" y="192" class="value">6</text>
+  <circle cx="410" cy="115" r="40" stroke="#e4e2e2" stroke-width="6" fill="none"/>
+  <circle cx="410" cy="115" r="40" stroke="#2f80ed" stroke-width="6" fill="none"
+    stroke-dasharray="107.3 251.3"
+    transform="rotate(-90 410 115)" stroke-linecap="round"/>
+  <text x="410" y="125" text-anchor="middle" class="rank">B</text>
+  <text x="410" y="175" text-anchor="middle" class="pct">top 57.3%</text>
+</svg>

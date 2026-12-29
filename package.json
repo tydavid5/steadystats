@@ -1,0 +1,28 @@
+{
+  "description": "SteadyStats, GitHub profile stats cards that never go blank",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "steadystats",
+  "scripts": {
+    "sample": "node scripts/sample.mjs",
+    "test": "node --test",
+    "capacity": "node scripts/capacity.mjs",
+    "load-test": "node scripts/load.mjs"
+  },
+  "type": "module",
+  "version": "0.1.0",
+  "license": "MIT",
+  "homepage": "https://github.com/tydavid5/steadystats",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tydavid5/steadystats.git"
+  },
+  "keywords": [
+    "github-profile-readme",
+    "profile-readme",
+    "stats-card",
+    "svg",
+    "github-action"
+  ]
+}

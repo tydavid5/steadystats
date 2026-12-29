@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SteadyStats, GitHub stats cards that never go blank</title>
+<meta name="description" content="A GitHub profile stats card with exact familiar calculation, stale fallback, and a degraded card instead of a broken image.">
+<style>
+:root{color-scheme:dark;--bg:#07110d;--panel:#0d1d16;--line:#1e3a2d;--text:#eef7f1;--muted:#a9c2b2;--green:#35d07f;--amber:#f5c451}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#16402b,transparent),var(--bg);color:var(--text)}
+main{max-width:1080px;margin:auto;padding:28px 20px 64px}nav{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.02em}.mark{width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--panel);display:grid;place-items:center}
+a{color:var(--green)}h1{font-size:clamp(2.4rem,7vw,5.2rem);line-height:.98;margin:64px 0 18px;max-width:850px}h1 span{color:var(--green)}
+.lede{font-size:1.2rem;color:var(--muted);max-width:720px}.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:22px;margin-top:36px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 24px 70px #0008}
+label{font-weight:700}input{width:100%;margin:8px 0 14px;padding:14px;border-radius:12px;border:1px solid var(--line);background:#08130e;color:var(--text);font-size:1rem}
+button{border:0;border-radius:999px;padding:12px 18px;font-weight:800;cursor:pointer;background:var(--green);color:#04120a}button.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap}textarea{width:100%;min-height:86px;margin-top:14px;border-radius:12px;border:1px solid var(--line);background:#08130e;color:var(--muted);padding:12px}
+.preview{min-height:220px;display:grid;place-items:center;background:repeating-linear-gradient(0deg,transparent 0 31px,#ffffff08 32px),#0a1711;border-radius:14px;padding:16px}.preview img{max-width:100%;height:auto}
+.proof{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}@media(max-width:820px){.proof{grid-template-columns:1fr}}.proof div{border-top:2px solid var(--green);padding-top:12px}.proof b{display:block}.proof p{color:var(--muted);margin:6px 0}
+.small{color:var(--muted);font-size:.92rem}.star{border:1px solid var(--amber);color:var(--amber);background:transparent}
+</style></head><body><main>
+<nav><div class="logo"><span class="mark" aria-hidden="true"><svg width="28" height="18" viewBox="0 0 28 18"><path d="M1 9h6l3-6 5 12 3-6h9" fill="none" stroke="#35d07f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>SteadyStats</div>
+<div class="row"><a href="audit.html">Audit proof</a><a href="https://github.com/tydavid5/steadystats">GitHub repo</a></div></nav>
+<h1>Your profile card should not <span>go blank.</span></h1>
+<p class="lede">SteadyStats uses the familiar GitHub stats calculation, then protects it with hard caching, last good card fallback, and a readable degraded card when GitHub is unreachable.</p>
+<section class="grid">
+<div class="card"><label for="username">GitHub username</label><input id="username" value="tydavid5" autocomplete="off" spellcheck="false">
+<div class="row"><button id="make">Make my card</button><button class="secondary" id="copyMd">Copy Markdown</button><button class="secondary" id="copyHtml">Copy HTML</button></div>
+<textarea id="snippet" readonly aria-label="Embed snippet"></textarea>
+<p class="small">No signup. Hosted cards refresh on a schedule, not every view. Prefer zero hosted dependency? Use the GitHub Action in the repo and commit the SVG to your profile.</p>
+<div class="row"><a id="audit" href="audit.html?username=tydavid5">Check the audit proof</a><button class="star" id="star">View SteadyStats on GitHub</button></div></div>
+<div class="card"><div class="preview"><img id="preview" alt="SteadyStats card preview"></div><p class="small" id="status">Live preview from the card endpoint.</p></div>
+</section>
+<section class="proof">
+<div><b>Exact calculation</b><p>Weights, medians, thresholds, and definitions match the card people already know, with attribution.</p></div>
+<div><b>Last good card</b><p>If GitHub fails, visitors see your last good stats with stale age in headers, not a broken image.</p></div>
+<div><b>Action escape hatch</b><p>Generate the SVG inside your own repo on a schedule. GitHub serves the file, no shared host can pause it.</p></div>
+</section>
+<p class="small">Independent project. Calculation credit: anuraghazra/github-readme-stats. Not endorsed by GitHub.</p>
+</main><script>
+const $=id=>document.getElementById(id);const repo="https://github.com/tydavid5/steadystats";
+function clean(){return $("username").value.trim().replace(/^@/,"")}
+function update(){const u=encodeURIComponent(clean()||"tydavid5");const url=`${location.origin}/api?username=${u}`;
+$("preview").src=url;$("snippet").value=`![SteadyStats](${url})`;$("audit").href=`audit.html?username=${u}`;
+$("status").textContent=`Preview for ${clean()||"tydavid5"}. If a count looks wrong, open the audit proof.`}
+$("make").onclick=update;$("username").addEventListener("keydown",e=>{if(e.key==="Enter")update()});
+$("copyMd").onclick=async()=>{update();await navigator.clipboard.writeText($("snippet").value);$("status").textContent="Markdown copied. Paste it into your profile README."};
+$("copyHtml").onclick=async()=>{const u=encodeURIComponent(clean()||"tydavid5");await navigator.clipboard.writeText(`<img src="${location.origin}/api?username=${u}" alt="SteadyStats">`);$("status").textContent="HTML copied."};
+$("star").onclick=()=>location.href=repo;update();
+</script></body></html>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SteadyStats audit proof</title><style>
+:root{color-scheme:dark}body{margin:0;background:#07110d;color:#eef7f1;font:16px/1.55 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px 20px 64px}a{color:#35d07f}h1{font-size:clamp(2rem,6vw,3.6rem);line-height:1}.muted{color:#a9c2b2}.card{background:#0d1d16;border:1px solid #1e3a2d;border-radius:18px;padding:22px;margin-top:22px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #1e3a2d;text-align:left}input{padding:12px;border-radius:10px;border:1px solid #1e3a2d;background:#08130e;color:#fff}button{padding:12px 16px;border:0;border-radius:999px;background:#35d07f;font-weight:800;cursor:pointer}code{color:#f5c451}
+</style></head><body><main><a href="index.html">SteadyStats</a><h1>Audit proof</h1>
+<p class="muted">Every input behind the card, the formula version, source, and computed time. If a count looks wrong, this page shows which definition produced it.</p>
+<form id="form"><input id="username" aria-label="GitHub username" placeholder="username"> <button>Check</button></form>
+<section class="card" id="out">Loading.</section>
+<p class="muted">Calculation and definitions match anuraghazra/github-readme-stats at commit d650a91. Reviews count formal review contributions, not replies on your own PRs. Commits count contribution collection commits in the last year by default.</p>
+</main><script>
+const q=new URLSearchParams(location.search);const input=document.getElementById("username");input.value=q.get("username")||"tydavid5";
+async function load(){const u=input.value.trim();history.replaceState(null,"",`?username=${encodeURIComponent(u)}`);
+const out=document.getElementById("out");out.textContent="Loading.";
+try{const r=await fetch(`/api/audit?username=${encodeURIComponent(u)}`);const d=await r.json();if(!r.ok)throw new Error(d.error||"Unavailable");
+out.innerHTML=`<h2>${d.username}: ${d.rank.level}, top ${d.rank.percentile}%</h2><table>${Object.entries(d.inputs).map(([k,v])=>`<tr><th>${k}</th><td>${v}</td><td>weight ${d.formula.weights[k]}</td><td>median ${d.formula.medians[k]}</td></tr>`).join("")}</table><p>Source <code>${d.source}</code>${d.partial?" partial":""}. Formula <code>${d.formula.version}</code>. Computed ${d.computedAt}.</p><p>${d.attribution}</p>`}
+catch(e){out.textContent=e.message+" The card endpoint still serves the last good card."}}
+document.getElementById("form").onsubmit=e=>{e.preventDefault();load()};load();
+</script></body></html>
